@@ -968,7 +968,7 @@ export function compile(source) {
       bytes[slot * 2] = (word >> 8) & 0xff
       bytes[slot * 2 + 1] = word & 0xff
     }
-    if (bytes.length > 4096 - PROGRAM_START) throw new Fault("the program is too big for the machine", 0)
+    if (bytes.length > 4096 - PROGRAM_START) throw new Fault(`the program is ${bytes.length} bytes, and the machine holds ${4096 - PROGRAM_START}`, 0)
     return { bytes: Uint8Array.from(bytes), error: null }
   } catch (err) {
     if (err instanceof Fault) return { bytes: null, error: { message: err.message, line: err.line } }

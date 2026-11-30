@@ -1110,6 +1110,22 @@ check("the command line tool says what is wrong with its own arguments, with no 
   }
 })
 
+check("a program too big for the machine says its size, and the tool names no line 0", () => {
+  const big = "var x = 0\nloop {\n" + "  x += 1\n".repeat(1900) + "}\n"
+  const { error } = compile(big)
+  assert(error && /is \d+ bytes, and the machine holds 3584/.test(error.message), `got: ${error?.message}`)
+  writeFileSync("__big.nib", big)
+  try {
+    execFileSync("node", ["nibble.mjs", "__big.nib", "-o", "__big.ch8"], { stdio: "pipe" })
+    assert(false, "a program too big should have failed")
+  } catch (err) {
+    const said = String(err.stderr ?? err.message)
+    assert(said.startsWith("__big.nib: the program is") && !said.includes(":0:"), `got: ${said.trim()}`)
+  } finally {
+    for (const f of ["__big.nib", "__big.ch8"]) rmSync(f, { force: true })
+  }
+})
+
 check("mistakes are reported with a line number", () => {
   const { error } = compile("var x = 1\ndraw nothing at x, 2\n")
   assert(error, "a missing sprite should have been an error")

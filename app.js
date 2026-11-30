@@ -124,7 +124,7 @@ function go() {
   if (error) {
     running = false
     statusEl.className = "bad"
-    statusEl.textContent = `Line ${error.line}: ${error.message}`
+    statusEl.textContent = error.line ? `Line ${error.line}: ${error.message}` : `${error.message[0].toUpperCase()}${error.message.slice(1)}.`
     bytesEl.textContent = ""
     listingEl.hidden = true
     return

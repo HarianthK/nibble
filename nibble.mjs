@@ -51,7 +51,8 @@ const { bytes, error } = compile(source)
 if (error) {
   // Show the offending line, because a number on its own is a poor apology.
   const line = source.split("\n")[error.line - 1] ?? ""
-  console.error(`${input}:${error.line}: ${error.message}`)
+  // Line 0 is an error about the whole program, such as its size, so no line is named.
+  console.error(error.line ? `${input}:${error.line}: ${error.message}` : `${input}: ${error.message}`)
   if (line.trim()) console.error(`  ${line.trim()}`)
   process.exit(1)
 }

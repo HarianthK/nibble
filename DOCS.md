@@ -446,3 +446,15 @@ file name after it`. A write that fails (a folder that does not exist, a
 read-only file) says `cannot write FILE: ENOENT` instead of a trace, for the
 `.ch8` and the `.8o` alike. One test runs all four cases; the old tool fails
 the first.
+
+## A program too big for the machine
+
+The size check is the one error about the whole program, not a line, so it
+carries line 0. The command line printed `game.nib:0: the program is too big
+for the machine`, and the playground said `Line 0: ...`, which sends you
+looking for a line that does not exist. Neither said by how much. The message
+now gives both numbers, "the program is 3802 bytes, and the machine holds
+3584". Both front ends leave the line out when it is 0: `game.nib: the program
+is ...` on the command line, and a plain sentence in the playground. The test
+compiles a 1,900-line loop and runs it through the tool as well; the old code
+fails on the message.
