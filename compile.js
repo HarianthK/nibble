@@ -584,33 +584,52 @@ export function compile(source) {
       return
     }
 
-    // Groups of and joined by or, and binding tighter: a and b or c is (a and b) or c. In a
-    // group, a failing part jumps to the next group, or out from the last. Returns the jumps out.
-    const conditions = () => {
-      const outs = [], toBody = []
-      let toNext = []
-      for (;;) {
-        for (const j of toNext) code[j] = 0x1000 | here()
-        const fails = []
+    // and binds tighter than or, and brackets group. Each part falls through when it holds and
+    // leaves jumps: t into the body, f out of it. DOCS.md has the layout.
+    const part = () => {
+      if (peek() !== "(") {
         condition()
-        while (peek() === "and") {
-          fails.push(emit(0x1000))
-          next()
-          condition()
-        }
-        if (peek() !== "or") {
-          outs.push(...fails, emit(0x1000))
-          break
-        }
-        // The group held: its last skip is flipped, to jump into the body. DOCS.md has the layout.
-        code[code.length - 1] = flipSkip(code[code.length - 1])
-        toBody.push(emit(0x1000))
-        toNext = fails
-        next()
+        return { t: [], f: [emit(0x1000)] }
       }
-      for (const j of toBody) code[j] = 0x1000 | here()
-      outs.toBody = toBody.length
-      return outs
+      next()
+      const r = either()
+      eat(")")
+      return r
+    }
+    const both = () => {
+      const r = part()
+      while (peek() === "and") {
+        next()
+        for (const j of r.t) code[j] = 0x1000 | here()
+        const s = part()
+        r.t = s.t
+        r.f.push(...s.f)
+      }
+      return r
+    }
+    const either = () => {
+      const r = both()
+      while (peek() === "or") {
+        next()
+        // The last test's jump out is right after its skip: flip the skip, and it jumps into the body.
+        const last = code.length - 1
+        code[last - 1] = flipSkip(code[last - 1])
+        r.t.push(last)
+        r.f = r.f.filter((j) => j !== last)
+        for (const j of r.f) code[j] = 0x1000 | here()
+        const s = both()
+        r.t.push(...s.t)
+        r.f = s.f
+      }
+      return r
+    }
+    // Returns the jumps out, in order; toBody says whether any jump goes into the body.
+    const conditions = () => {
+      const { t, f } = either()
+      for (const j of t) code[j] = 0x1000 | here()
+      f.sort((a, b) => a - b)
+      f.toBody = t.length
+      return f
     }
 
     if (word === "while") {

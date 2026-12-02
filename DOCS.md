@@ -458,3 +458,11 @@ now gives both numbers, "the program is 3802 bytes, and the machine holds
 is ...` on the command line, and a plain sentence in the playground. The test
 compiles a 1,900-line loop and runs it through the tool as well; the old code
 fails on the message.
+
+## Brackets in conditions
+
+`and` binding tighter than `or` covers `a and b or c`, but `(a or b) and c` had no way to be written. Conditions are now read by a small recursive parser: `either` is parts of `both` joined by `or`, `both` is parts joined by `and`, and a part is one test or a bracketed `either`.
+
+Each piece is compiled so that it falls through when it holds and leaves two lists of jumps, `t` into the body and `f` out of it. A single test is its skip and one jump, the jump in `f`. For `and`, the left side's `t` jumps are pointed at the start of the right side, and the `f` lists are joined. For `or`, the left side's last test has its skip flipped, so that its jump goes into the body when the test holds and is stepped over when it fails. That is the same trick the flat version used, and it saves a word per `or`. The rest of the left side's `f` jumps then point at the start of the right side. At the end the `t` jumps point at the body, and the `f` jumps are what `if`, `else` and `while` already patched to leave.
+
+Every example and every file in `games/` compiles to the same bytes as before, all 21 compared. The test that runs each shape against JavaScript's `&&` and `||` for all sixteen settings of four flags, in an if, an if-else and a while, has seven bracketed shapes added, nested ones among them. The old compiler fails it, and so does a version that does not point an `or` group's `t` jumps at the next `and` part.

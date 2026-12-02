@@ -217,9 +217,16 @@ check("or runs the body when any condition holds, in every kind of if and in whi
   assert(loop.v[2] === 5, `while ... or ... ran ${loop.v[2]} times, not 5`)
 })
 
-check("and binds tighter than or, for every input, in if, if-else and while", () => {
+check("and binds tighter than or, brackets group, for every input, in if, if-else and while", () => {
   // Each shape against JavaScript's own && and ||, for all sixteen settings of four flags.
   const shapes = [
+    ["(p == 1 or q == 1) and r == 1", (p, q, r) => (p || q) && r],
+    ["p == 1 and (q == 1 or r == 1)", (p, q, r) => p && (q || r)],
+    ["(p == 1 or q == 1) and (r == 1 or s == 1)", (p, q, r, s) => (p || q) && (r || s)],
+    ["(p == 1 and (q == 1 or r == 1)) or s == 1", (p, q, r, s) => (p && (q || r)) || s],
+    ["((p == 1 or q != 0) and r > 0) or (s == 1 and p == 0)", (p, q, r, s) => ((p || q) && r) || (s && !p)],
+    ["(p == 1)", (p) => p],
+    ["(p == 1 or q == 1) or (r == 1 or s == 1)", (p, q, r, s) => p || q || r || s],
     ["p == 1 and q == 1 or r == 1", (p, q, r) => (p && q) || r],
     ["p == 1 or q == 1 and r == 1", (p, q, r) => p || (q && r)],
     ["p == 1 and q == 1 or r == 1 and s == 1", (p, q, r, s) => (p && q) || (r && s)],
