@@ -157,7 +157,9 @@ of the round and starts the next one; in a `for`, the count still goes up first.
 
 **Routines** let you name a piece of code and use it more than once. Call one by
 writing its name on a line of its own. A routine can be called before it appears
-in the file, and it can call other routines.
+in the file, and it can call other routines. `return` leaves a routine early,
+from anywhere in it, a loop included; `break` and `continue` inside a routine
+only reach loops inside that routine.
 
 ```
 def newBlock {

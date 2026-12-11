@@ -908,6 +908,62 @@ check("routines can call other routines", () => {
   assert(on(cpu, 1, 6) && on(cpu, 3, 6), "the nested call did not draw both marks")
 })
 
+check("return leaves a routine early, and the program goes on after the call", () => {
+  const cpu = run(`
+    sprite dot [ 0x80 ]
+    var x = 0
+    def mark {
+      draw dot at x, 2
+      if x > 5 { return }
+      draw dot at x, 4
+    }
+    x = 3
+    mark
+    x = 9
+    mark
+    draw dot at 30, 30
+    halt
+  `)
+  assert(on(cpu, 3, 2) && on(cpu, 3, 4), "the routine stopped early when it should have run to the end")
+  assert(on(cpu, 9, 2) && !on(cpu, 9, 4), "return did not leave the routine")
+  assert(on(cpu, 30, 30), "the program did not carry on after the routine returned")
+})
+
+check("return from inside a loop in a routine leaves both", () => {
+  const cpu = run(`
+    sprite dot [ 0x80 ]
+    var x = 0
+    def count {
+      loop {
+        x += 1
+        if x == 4 { return }
+      }
+    }
+    count
+    draw dot at x, 1
+    count
+    draw dot at x, 3
+    halt
+  `)
+  assert(on(cpu, 4, 1), "return inside the loop did not come back to the caller with x at 4")
+  // The second call starts at 4 and goes round until x wraps past 255 back to 4.
+  assert(on(cpu, 4, 3), "a second call after an early return did not come back")
+  assert(cpu.halted, "the program never reached halt")
+})
+
+check("return outside a routine, and break out of a routine, are refused", () => {
+  const cases = [
+    ["var x = 1\nreturn", "return is only for inside a routine"],
+    ["loop {\n  def r {\n    break", "break is only for inside a loop"],
+    ["var x = 0\nwhile x == 0 {\n  def r {\n    continue", "continue is only for inside a loop"],
+    ["def return { }", "return is a word the language uses, so it cannot name a routine"],
+  ]
+  for (const [src, want] of cases) {
+    const { error } = compile(src)
+    assert(error && error.message === want && error.line === src.split("\n").length, `${JSON.stringify(src)} gave ${error && error.message} on line ${error && error.line}, expected ${want}`)
+  }
+})
+
 check("calling something that does not exist names the line", () => {
   const { error } = compile(["var x = 1", "missing", "halt", ""].join("\n"))
   assert(error, "calling an undefined routine should be an error")

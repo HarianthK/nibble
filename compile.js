@@ -41,7 +41,7 @@ const LETTERS = {
 }
 
 // The words statements and expressions are made of; none of them can be a name.
-const KEYWORDS = new Set("and array at beep break clear const continue def draw else for halt hit if key loop of or print rand show sprite step to var wait while".split(" "))
+const KEYWORDS = new Set("and array at beep break clear const continue def draw else for halt hit if key loop of or print rand return show sprite step to var wait while".split(" "))
 
 // A token as an error message names it; the line break and the end of the file have no text of their own.
 const said = (t) => (t === "\n" ? "the end of the line" : t === "<end>" ? "the end of the file" : t)
@@ -122,6 +122,7 @@ export function compile(source) {
   const calls = []
   const breaks = [] // one list of jump slots per loop currently open
   const continues = [] // the same, for continue, patched to where the next round starts
+  let inRoutine = 0
   // Every declaration comes through here, so no two things share a name and no keyword is one.
   const declare = (name, what, ln) => {
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new Fault(`${name} is not a name a ${what} can have`, ln)
@@ -567,6 +568,13 @@ export function compile(source) {
       return
     }
 
+    if (word === "return") {
+      next()
+      if (!inRoutine) throw new Fault("return is only for inside a routine", ln)
+      emit(0x00ee)
+      return
+    }
+
     if (word === "continue") {
       next()
       if (!continues.length) throw new Fault("continue is only for inside a loop", ln)
@@ -742,7 +750,12 @@ export function compile(source) {
       // The body sits in the middle of the program, so step over it.
       const skip = emit(0x1000)
       routines.set(name, here())
+      // A loop around the def is not the routine's to leave: break there would jump out without returning.
+      const outer = [breaks.splice(0), continues.splice(0)]
+      inRoutine++
       block()
+      inRoutine--
+      breaks.push(...outer[0]); continues.push(...outer[1])
       emit(0x00ee)
       code[skip] = 0x1000 | here()
       return
