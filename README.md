@@ -189,7 +189,9 @@ screen waits for the player, and it is the one thing the keypad can do that
 `if key(A)` cannot: it does not need to know which key.
 
 **The rest.** `clear` wipes the screen. `wait` holds until the next sixtieth of
-a second, which is how you get a steady frame rate. `rand name, 0x3F` puts a
+a second, which is how you get a steady frame rate, and `wait 30` holds for
+thirty of them, half a second; the count can be a constant or a variable too,
+so `wait speed` lets a game speed up. `rand name, 0x3F` puts a
 random number in a variable. `beep 4` makes a noise. `halt` stops.
 
 The sixteen keys are the CHIP-8 keypad, written as they sit on a keyboard:

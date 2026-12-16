@@ -381,6 +381,28 @@ check("a one-line if still calls its routine, and only when it should", () => {
   assert(litCount(cpu) === 2, `expected 2 marks, found ${litCount(cpu)}`)
 })
 
+check("wait 30 holds for half a second, from a number, a constant or a variable", () => {
+  // Each version counts how many times it got through the wait in 120 frames.
+  for (const [setup, count] of [["", "30"], ["const HALF = 30", "HALF"], ["var t = 30", "t"]]) {
+    const cpu = run(`
+      ${setup}
+      var n = 0
+      loop {
+        n += 1
+        wait ${count}
+      }
+    `, { frames: 120, perFrame: 200 })
+    const n = cpu.v[setup.startsWith("var") ? 1 : 0]
+    assert(n >= 4 && n <= 5, `wait ${count} got through ${n} times in two seconds, expected about 4`)
+  }
+  // A counted wait is inline, so it is not shared with a bare one, and it reads a variable in place.
+  assert(compile(`wait 30\nwait\nhalt`).bytes.length === 10 + 10 + 2, "wait 30 and wait should both be inline")
+  assert(compile(`var t = 9\nwait t\nhalt`).bytes.length === 2 + 8 + 2, "wait t should not copy t first")
+  assert(compile(`wait 300`).error?.message.includes("outside 0 to 255"), "wait 300 should be refused")
+  // Statements share a line, so a variable with an operator after wait starts the next one.
+  assert(compile(`var n = 0\nwait n += 1\nhalt`).bytes.length === 2 + 10 + 2 + 2, "wait n += 1 is a wait, then n += 1")
+})
+
 check("two waits share one copy, one wait stays inline", () => {
   const one = compile(`wait
 halt`).bytes.length

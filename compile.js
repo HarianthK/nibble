@@ -41,6 +41,7 @@ const LETTERS = {
 }
 
 // The words statements and expressions are made of; none of them can be a name.
+const ASSIGN = ["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="]
 const KEYWORDS = new Set("and array at beep break clear const continue def draw else for halt hit if key loop of or print rand return show sprite step to var wait while".split(" "))
 
 // A token as an error message names it; the line break and the end of the file have no text of their own.
@@ -131,16 +132,21 @@ export function compile(source) {
       if (names.has(name)) throw new Fault(`${name} is already ${kind}`, ln)
     }
   }
-  // One tick of the delay timer, which the machine counts down at 60Hz.
-  const emitWait = () => {
-    emit(0x6000 | (SCRATCH_A << 8) | 1)
-    emit(0xf015 | (SCRATCH_A << 8))
+  // Sets the delay timer from a register and spins until the machine has counted it down at 60Hz.
+  const emitWaitFor = (timer) => {
+    emit(0xf015 | (timer << 8))
     const spin = here()
     emit(0xf007 | (SCRATCH_A << 8))
     emit(0x3000 | (SCRATCH_A << 8) | 0)
     emit(0x1000 | spin)
   }
-  const shareWait = tokens.filter((t) => t.text === "wait").length >= 2
+  const emitWait = () => { emit(0x6000 | (SCRATCH_A << 8) | 1); emitWaitFor(SCRATCH_A) }
+  // wait 30 takes a count only from words no statement starts with: a number, or a var or const
+  // name with no operator after it. Statements share lines, so wait n += 1 is two of them.
+  const declared = new Set(tokens.filter((t, i) => ["var", "const"].includes(tokens[i - 1]?.text)).map((t) => t.text))
+  const waitCount = (i) => /^\d/.test(tokens[i + 1].text) || (declared.has(tokens[i + 1].text) && !ASSIGN.includes(tokens[i + 2]?.text))
+  // Only a bare wait is the same every time, so only those are shared.
+  const shareWait = tokens.filter((t, i) => t.text === "wait" && !waitCount(i)).length >= 2
   const waitCalls = []
   // Showing a number is the same work every time, so two or more shows
   // share one copy of it, the way wait does.
@@ -438,6 +444,13 @@ export function compile(source) {
     if (word === "halt") { next(); const spot = here(); emit(0x1000 | spot); return }
 
     if (word === "wait") {
+      if (waitCount(at)) {
+        next()
+        const t = next()
+        if (isName(t)) emitWaitFor(reg(t, ln))
+        else { emit(0x6000 | (SCRATCH_A << 8) | number(t, ln)); emitWaitFor(SCRATCH_A) }
+        return
+      }
       next()
       // Ten bytes inline, or a call to one shared copy once there are two.
       if (shareWait) waitCalls.push(emit(0x2000))
@@ -786,7 +799,7 @@ export function compile(source) {
     }
 
     // A name on its own is a call. A name followed by an operator is not.
-    if (isName(word) && !["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="].includes(tokens[at + 1]?.text)) {
+    if (isName(word) && !ASSIGN.includes(tokens[at + 1]?.text)) {
       const name = next()
       const slot = emit(0x2000)
       calls.push({ slot, name, line: ln })
