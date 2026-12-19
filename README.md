@@ -186,13 +186,15 @@ output, so a program saying one word does not pay for the whole alphabet.
 **Waiting for a key.** `k = key` stops the program until a key is pressed and
 let go, then leaves that key's number in the variable. That is how a title
 screen waits for the player, and it is the one thing the keypad can do that
-`if key(A)` cannot: it does not need to know which key.
+`if key(A)` cannot: it does not need to know which key. A variable works inside
+`key()` too, so after `k = key`, `if key(k)` asks whether that same key is still
+held. A key's name wins over a variable's: `key(a)` is always the A key.
 
 **The rest.** `clear` wipes the screen. `wait` holds until the next sixtieth of
 a second, which is how you get a steady frame rate, and `wait 30` holds for
 thirty of them, half a second; the count can be a constant or a variable too,
 so `wait speed` lets a game speed up. `rand name, 0x3F` puts a
-random number in a variable. `beep 4` makes a noise. `halt` stops.
+random number in a variable. `beep 4` makes a noise, and `beep len` takes the length from a variable. `halt` stops.
 
 The sixteen keys are the CHIP-8 keypad, written as they sit on a keyboard:
 `1 2 3 4`, `Q W E R`, `A S D F`, `Z X C V`.

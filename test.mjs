@@ -125,6 +125,29 @@ check("a held key is seen, and an unheld one is not", () => {
   assert(!on(idle, 4, 4), "A was not held, but its branch ran anyway")
 })
 
+check("key() and beep take a variable, and a key's own name still wins", () => {
+  const source = `
+    sprite dot [ 0x80 ]
+    var k = 9
+    var len = 40
+    var a = 3
+    if key(k) { draw dot at 4, 4 }
+    if !key(k) { draw dot at 6, 6 }
+    if key(a) { draw dot at 8, 8 }
+    beep len
+    halt
+  `
+  const held = run(source, { keys: [9], frames: 1 })
+  assert(on(held, 4, 4) && !on(held, 6, 6), "holding key 9 did not count for key(k) with k = 9")
+  assert(held.sound === 40 - 1, `beep len set the sound timer to ${held.sound + 1}, not 40`)
+  assert(!on(held, 8, 8), "key(a) read the variable a, not the A key")
+  const idle = run(source, { keys: [0x7], frames: 1 })
+  assert(!on(idle, 4, 4) && on(idle, 6, 6), "key(k) ran with key 9 up")
+  assert(on(idle, 8, 8), "holding A did not count for key(a)")
+  const { error } = compile("if key(nope) { halt }")
+  assert(error && error.message === "nope is not one of the sixteen keys or a variable", `gave ${error && error.message}`)
+})
+
 check("drawing the same sprite twice rubs it out", () => {
   const cpu = run(`
     sprite dot [ 0x80 ]

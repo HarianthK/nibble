@@ -324,13 +324,15 @@ export function compile(source) {
       const negated = peek() === "!"
       if (negated) next()
       eat("key"); eat("(")
-      const k = next().toUpperCase()
+      const t = next(), k = t.toUpperCase()
       eat(")")
-      if (!(k in KEYS)) throw new Fault(`${k} is not one of the sixteen keys`, ln)
+      // A key's own name wins over a variable's, so key(a) is always the A key.
+      if (!(k in KEYS) && !vars.has(t)) throw new Fault(`${t} is not one of the sixteen keys or a variable`, ln)
       // The key number goes in a register, then EX9E skips when that key is
       // down and EXA1 when it is up.
-      emit(0x6000 | (SCRATCH_A << 8) | KEYS[k])
-      emit(0xe000 | (SCRATCH_A << 8) | (negated ? 0xa1 : 0x9e))
+      const r = k in KEYS ? SCRATCH_A : vars.get(t)
+      if (k in KEYS) emit(0x6000 | (SCRATCH_A << 8) | KEYS[k])
+      emit(0xe000 | (r << 8) | (negated ? 0xa1 : 0x9e))
       return
     }
     let leftName = next()
@@ -460,7 +462,9 @@ export function compile(source) {
 
     if (word === "beep") {
       next()
-      emit(0x6000 | (SCRATCH_A << 8) | (number(next(), ln) & 0xff))
+      const t = next()
+      if (vars.has(t)) { emit(0xf018 | (vars.get(t) << 8)); return }
+      emit(0x6000 | (SCRATCH_A << 8) | (number(t, ln) & 0xff))
       emit(0xf018 | (SCRATCH_A << 8))
       return
     }

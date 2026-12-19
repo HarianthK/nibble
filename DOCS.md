@@ -480,3 +480,11 @@ A pause, a title card held for a second or a slower game at level one, needed a 
 Statements can share a line, as in `loop { wait wait n += 1 }`, so the count has to be told apart from the next statement. A number or a constant cannot start a statement, and neither can a variable without an operator after it: a name on its own is a routine call, and a variable's name was never a routine's. So `wait` takes the next word as its count when it is a number, or a name declared with `var` or `const` that has no operator after it; `wait n += 1` is still a wait and then an addition. The same rule picks out the bare waits before compiling, so only those share one copy, and a counted wait stays inline.
 
 The test runs `wait 30`, `wait HALF` and `wait t` for two seconds each and counts four or five rounds, checks the sizes of a counted wait beside a bare one and of `wait t`, refuses `wait 300`, and checks `wait n += 1` still means two statements. Ignoring the count, dropping the operator check and sharing counted waits are each caught.
+
+## key() and beep with a variable
+
+EX9E and EXA1 read the key number from a register, and FX18 reads the sound length from one, so a variable can go straight in: `if key(k)` is one instruction instead of two, and `beep len` is one too. Before this, a game that let the player pick a key with `k = key` could not then ask whether it was held, and a beep could not grow with the score.
+
+Key names are a single letter or digit, so a variable called `a` or `s` would read two ways in `key(a)`. The key wins, since every program written before this meant the key, and a variable is only used when the name is not one of the sixteen. A number above 15 in the variable is not a key; this machine reads its low four bits, and other interpreters differ.
+
+The test holds key 9 with `k = 9` and checks both `key(k)` and `!key(k)`, checks `key(a)` follows the A key with a variable `a` declared, reads the sound timer after `beep len`, and checks the error for a name that is neither. Letting the variable win, ignoring it in `key()` and ignoring it in `beep` are each caught.
