@@ -488,3 +488,9 @@ EX9E and EXA1 read the key number from a register, and FX18 reads the sound leng
 Key names are a single letter or digit, so a variable called `a` or `s` would read two ways in `key(a)`. The key wins, since every program written before this meant the key, and a variable is only used when the name is not one of the sixteen. A number above 15 in the variable is not a key; this machine reads its low four bits, and other interpreters differ.
 
 The test holds key 9 with `k = 9` and checks both `key(k)` and `!key(k)`, checks `key(a)` follows the A key with a variable `a` declared, reads the sound timer after `beep len`, and checks the error for a name that is neither. Letting the variable win, ignoring it in `key()` and ignoring it in `beep` are each caught.
+
+## Changing an array cell in place
+
+A counter in an array, a score per row say, needed `x = cells[i]`, `x += 1`, `cells[i] = x`, and a spare variable to do it with. `cells[i] += 1` and `cells[i] -= x` now do it in one line, with a number or a variable on the right, wrapping at 256 like every other add.
+
+The cell can only be touched through v0, which is parked as usual. The load and the store each move the address pointer on some interpreters and not on others, so the pointer is set again before the store instead of trusting where the load left it. An index or a value that lives in v0 would be overwritten by the load, so it is copied to a scratch register first. The test uses v0 as both at once, and checks that v0 comes back unchanged, a fixed and a variable index, subtracting a number and a variable, a wrap below zero and a fixed cell past the end. Skipping the copy of a v0 index, skipping the copy of a v0 value and always adding in place of subtracting each fail it.

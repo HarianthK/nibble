@@ -107,7 +107,11 @@ array notes [ 3 5 7 ]
 array body [ 64 of 0 ]
 x = body[i]
 body[i] = x
+body[i] += 1
 ```
+
+`body[i] += x` and `-=` change a cell in place, with a number or a variable on
+the right. It reads the cell, adds, and writes it back, about six instructions.
 
 **Conditions** cover equality, size, keys, and whether two sprites just
 touched.

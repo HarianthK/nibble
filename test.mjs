@@ -860,6 +860,42 @@ check("array reads and writes give v0 back, even when v0 is the index", () => {
   assert(litCount(cpu) === 3, `expected 3 pixels, found ${litCount(cpu)}`)
 })
 
+check("an array cell can be changed in place with += and -=", () => {
+  // a is v0, b is v1, i is v2, so the index and the value are each v0 in some line.
+  const cpu = run(`
+    sprite dot [ 0x80 ]
+    array cells [ 3 5 7 9 ]
+    var a = 1
+    var b = 4
+    var i = 2
+    var r = 0
+    cells[0] += 4
+    cells[i] -= 2
+    cells[3] += b
+    cells[3] -= i
+    cells[a] += a
+    cells[i] += a
+    cells[1] -= 7
+    r = cells[0]
+    draw dot at r, 0
+    r = cells[2]
+    draw dot at r, 1
+    r = cells[3]
+    draw dot at r, 2
+    r = cells[1]
+    if r == 255 { draw dot at 9, 3 }
+    draw dot at a, 4
+    halt
+  `)
+  assert(on(cpu, 7, 0), "cells[0] += 4 on 3 should give 7")
+  assert(on(cpu, 6, 1), "cells[i] -= 2 then += a on 7 should give 6")
+  assert(on(cpu, 11, 2), "cells[3] += b then -= i on 9 should give 11")
+  assert(on(cpu, 9, 3), "cells[a] += a then -= 7 on 5 should wrap to 255")
+  assert(on(cpu, 1, 4), "a, which is v0, was not given back")
+  assert(litCount(cpu) === 5, `expected 5 pixels, found ${litCount(cpu)}`)
+  assert(compile("array a [ 2 of 0 ]\na[2] += 1\nhalt").error?.message.includes("past the end"), "a fixed cell past the end should be refused")
+})
+
 check("n of v fills an array, and going past the end is refused at compile time", () => {
   const { bytes } = compile(`array big [ 64 of 0 ]
 halt`)

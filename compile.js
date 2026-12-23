@@ -781,6 +781,31 @@ export function compile(source) {
     // name[i] = value puts a number or a variable into one cell.
     if (arrays.has(word) && tokens[at + 1]?.text === "[") {
       const name = next()
+      // name[i] += v and -= v: read the cell, change it, write it back, pointing i at it each time.
+      if (tokens[at + 2]?.text === "]" && (tokens[at + 3]?.text === "+=" || tokens[at + 3]?.text === "-=")) {
+        eat("[")
+        const idx = next()
+        eat("]")
+        const op = next()
+        const value = next()
+        // v0 is the register the cell passes through, so an index or value held there is copied to a scratch one first.
+        parkV0()
+        let ix = isName(idx) ? reg(idx, ln) : 0
+        if (isName(idx) && ix === 0) { emit(0x8000 | (SCRATCH_A << 8)); ix = SCRATCH_A }
+        let vx = isName(value) ? reg(value, ln) : 0
+        if (isName(value) && vx === 0) { emit(0x8000 | (SCRATCH_B << 8)); vx = SCRATCH_B }
+        const k = isName(idx) ? 0 : number(idx, ln)
+        if (!isName(idx) && k >= arrays.get(name).length) throw new Fault(`${name} has ${arrays.get(name).length} cells, so ${k} is past the end`, ln)
+        const point = () => { if (isName(idx)) { spriteRef(name, ln); emit(0xf01e | (ix << 8)) } else spriteRef(name, ln, k) }
+        point()
+        emit(0xf065)
+        if (isName(value)) emit(0x8000 | (vx << 4) | (op === "+=" ? 4 : 5))
+        else emit(0x7000 | ((op === "+=" ? number(value, ln) : 256 - number(value, ln)) & 0xff))
+        point()
+        emit(0xf055)
+        unparkV0()
+        return
+      }
       // The cell's address is worked out before v0 is touched, in case the
       // index is v0 itself.
       const parkNeeded = () => { const t = tokens[at]?.text; return !(isName(t) && vars.get(t) === 0) }
