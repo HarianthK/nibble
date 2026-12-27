@@ -48,6 +48,8 @@ var x = 30
 x = 12
 x += 1
 x -= 4
+x++
+y--
 x = y + 3
 x &= 63
 x = y | 0x80
@@ -65,6 +67,8 @@ the 64-pixel-wide screen. Shifts move one place per instruction, 1 to 7 places,
 and give the same answer on every interpreter. Do them before a `draw`, not
 between a `draw` and its `if hit`: some interpreters clear the collision flag
 on AND, OR and XOR.
+
+`x++` and `x--` are `x += 1` and `x -= 1`, and wrap at the ends of a byte the same way.
 
 The machine cannot multiply, so `x *= 5` is built from doubling and adding:
 about two instructions per bit of the number. A power of two is only shifts, so

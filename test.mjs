@@ -1494,5 +1494,12 @@ check("an error at the end of a line names the end of the line, not a raw line b
   }
 })
 
+check("x++ and x-- add and take one, wrapping at the ends of a byte, and share a line", () => {
+  const cpu = run("var a = 254\nvar b = 1\nvar c = 7\na++\na++\na++ b--\nb--\nloop { c++ c++ break }\nhalt")
+  assert(cpu.v[0] === 1 && cpu.v[1] === 255 && cpu.v[2] === 9, `got ${cpu.v[0]}, ${cpu.v[1]}, ${cpu.v[2]}, expected 1, 255, 9`)
+  const { error } = compile("const K = 3\nK++")
+  assert(error && error.line === 2, "a constant was incremented")
+})
+
 console.log(`\n${passed} passed, ${failed} failed\n`)
 process.exit(failed ? 1 : 0)

@@ -827,6 +827,14 @@ export function compile(source) {
       return
     }
 
+    // x++ and x-- are x += 1 and x -= 1; the lexer sees the sign twice.
+    if (isName(word) && vars.has(word) && ["+", "-"].includes(tokens[at + 1]?.text) && tokens[at + 2]?.text === tokens[at + 1].text) {
+      const target = reg(next(), ln)
+      emit(0x7000 | (target << 8) | (next() === "+" ? 1 : 0xff))
+      next()
+      return
+    }
+
     // A name on its own is a call. A name followed by an operator is not.
     if (isName(word) && !ASSIGN.includes(tokens[at + 1]?.text)) {
       const name = next()
