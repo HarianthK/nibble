@@ -599,6 +599,38 @@ halt`, { frames: 200 }); return `${cpu.v[2]} ${cpu.v[0]}` }
   refused("for a = 0 to a step 2 { }", /own counter/)
 })
 
+check("for downto counts down to the end, by one or by a step, and stops before a byte would wrap", () => {
+  // Rounds in c and the counter after, each worked out by hand.
+  const rounds = (src) => { const cpu = run(`var x = 0
+var n = 0
+var c = 0
+var d = 0
+const LOW = 3
+${src}
+d = 1
+halt`, { frames: 200 }); return cpu.v[3] === 1 ? `${cpu.v[2]} ${cpu.v[0]}` : "never got past the loop" }
+  const cases = [
+    ["for x = 10 downto 0 { c += 1 }", "11 255"], // 10 ... 0, then 0 - 1 borrows
+    ["for x = 9 downto LOW step 3 { c += 1 }", "3 0"], // 9 6 3, then 0 is below the end
+    ["for x = 5 downto 6 { c += 1 }", "0 5"],
+    ["for x = 7 downto 7 { c += 1 }", "1 6"],
+    ["for x = 2 downto 0 step 2 { c += 1 }", "2 254"], // 2 0, then 0 - 2 borrows
+    ["n = 3\nfor x = 6 downto n { c += 1 }", "4 2"],
+    ["n = 1\nfor x = 9 downto n step 3 { c += 1\nn = 8 }", "1 6"], // the end is read each round
+    ["for x = 255 downto 254 { c += 1 }", "2 253"],
+    ["for x = 5 downto 1 { if x == 3 { continue }\nc += 1 }", "4 0"],
+    ["for x = 5 downto 1 { if x == 3 { break }\nc += 1 }", "2 3"],
+  ]
+  for (const [src, want] of cases) assert(rounds(src) === want, `${JSON.stringify(src)} gave ${rounds(src)}, expected ${want}`)
+  const refused = (src, pattern) => {
+    const { error } = compile(`var a = 1\nvar b = 4\n${src}`)
+    assert(error && error.line === 3 && pattern.test(error.message), `${src} should be refused, got ${error && error.message}`)
+  }
+  refused("for a = 9 downto 0 step 0 { }", /step by 0/)
+  refused("for a = 9 downto 0 step b { }", /not a variable/)
+  refused("for a = 9 downto a { }", /own counter/)
+})
+
 check("a for loop's end cannot be its own counter, and says so with the line", () => {
   const { error } = compile(`var a = 1
 var b = 4

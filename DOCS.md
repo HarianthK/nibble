@@ -498,3 +498,9 @@ The cell can only be touched through v0, which is parked as usual. The load and 
 ## x++ and x--
 
 `x++` is `x += 1` and `x--` is `x -= 1`, one instruction each. The lexer has no `++` token, so the statement is a variable followed by the same sign twice, and only a variable qualifies: a constant, or a name that is not declared, falls through to the old error. The test counts up past 255 and down past 0 on the machine itself, puts two on one line, and checks a constant is refused. Dropping the variable check makes `K++` say `did not understand +` for every name, and turning `x--` into `x++` leaves b at 3 instead of 255; both turn the test red.
+
+## Counting down
+
+`for x = 9 downto 2 { ... }` runs the body with x at 9, 8 ... 2, ends included, and `step n` counts down by n. Each round asks whether x is at least the end: the end goes into `VE`, a copy of x into `VD`, and `8XY5` takes the end from the copy, leaving the flag at 1 when nothing was borrowed. After the body the step is taken from x the same way, and a borrow leaves the loop, so the counter never wraps below 0 and an end of 0 works. It is the mirror of the stepped loop above, and a variable end is read again each round. A start below the end runs nothing, and the counter as its own end is refused like it is in `to`.
+
+The check counts rounds and reads the counter afterwards, each case worked out by hand (10 downto 0 is 11 rounds and leaves 255; 2 downto 0 by 2 is two rounds and leaves 254), and requires the program to get past the loop. Four breakages fail it: the step ignored, `continue` jumping past the count, the borrow exit left unpatched (caught by the program never getting past the loop), and the subtraction the wrong way round (caught by the older `<=` and `>=` tests too).

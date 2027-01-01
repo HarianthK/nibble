@@ -160,6 +160,10 @@ for x = 0 to 60 step 4 { draw dot at x, 8 }
 loop { if key(E) { break } }
 ```
 
+`downto` counts the other way, and takes `step` too: `for x = 9 downto 2 { ... }` runs with
+x at 9, 8 ... 2, and `for x = 9 downto 0 step 3` runs 9, 6, 3, 0. The end can be a number or a
+variable, and the loop stops before the counter would go below 0, so counting down to 0 works.
+
 `break` leaves the loop it is written in, and only that one. `continue` skips the rest
 of the round and starts the next one; in a `for`, the count still goes up first.
 

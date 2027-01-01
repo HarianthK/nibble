@@ -42,7 +42,7 @@ const LETTERS = {
 
 // The words statements and expressions are made of; none of them can be a name.
 const ASSIGN = ["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="]
-const KEYWORDS = new Set("and array at beep break clear const continue def draw else for halt hit if key loop of or print rand return show sprite step to var wait while".split(" "))
+const KEYWORDS = new Set("and array at beep break clear const continue def draw downto else for halt hit if key loop of or print rand return show sprite step to var wait while".split(" "))
 
 // A token as an error message names it; the line break and the end of the file have no text of their own.
 const said = (t) => (t === "\n" ? "the end of the line" : t === "<end>" ? "the end of the file" : t)
@@ -677,8 +677,37 @@ export function compile(source) {
       const first = next()
       if (isName(first)) emit(0x8000 | (target << 8) | (reg(first, ln) << 4))
       else emit(0x6000 | (target << 8) | (number(first, ln) & 0xff))
-      eat("to")
+      const down = peek() === "downto"
+      if (down) next()
+      else eat("to")
       const lastTok = next()
+      if (down) {
+        // downto: run while x >= end, leave when taking the step (1 if none) borrows. See DOCS.md.
+        let step = 1
+        if (peek() === "step") {
+          next()
+          const by = next()
+          if (isName(by)) throw new Fault("a for steps by a number, not a variable", ln)
+          step = number(by, ln)
+          if (step === 0) throw new Fault("a for cannot step by 0", ln)
+        }
+        if (isName(lastTok) && reg(lastTok, ln) === target) throw new Fault("the end of a for cannot be its own counter", ln)
+        const top = here()
+        emit(isName(lastTok) ? 0x8000 | (SCRATCH_B << 8) | (reg(lastTok, ln) << 4) : 0x6000 | (SCRATCH_B << 8) | number(lastTok, ln))
+        emit(0x8000 | (SCRATCH_A << 8) | (target << 4))
+        emit(0x8005 | (SCRATCH_A << 8) | (SCRATCH_B << 4))
+        emit(0x3f01)
+        const jumpOut = emit(0x1000)
+        const [broken, again] = loopBody()
+        jumpTo(again, here())
+        emit(0x6000 | (SCRATCH_A << 8) | step)
+        emit(0x8005 | (target << 8) | (SCRATCH_A << 4))
+        emit(0x3f01)
+        const borrowed = emit(0x1000)
+        emit(0x1000 | top)
+        closeLoop([jumpOut, borrowed, ...broken])
+        return
+      }
       if (peek() === "step") {
         // step n: run while x <= end and leave when adding n carries past 255, so any end
         // works. Loops without a step keep their shorter forms. See DOCS.md.
